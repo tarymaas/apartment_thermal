@@ -6,9 +6,35 @@ feedback with furnace and TRV coordination.
 
 **Implementation status:** The numerical model, validation, furnace policy,
 rounding utility, Home Assistant setup, config/options flows, entities and
-hardware coordination loop are implemented. The SciPy numerical dependency
-must be available in Home Assistant, and live commissioning is still required
-before connecting the controller to heating equipment.
+hardware coordination loop are implemented. Configuration uses a two-step
+Home Assistant form with native entity, number, boolean and object selectors.
+The SciPy numerical dependency must be available in Home Assistant, and live
+commissioning is still required before connecting the controller to heating
+equipment.
+
+## Configuration
+
+Setup and the later **Configure** dialog use the same two steps.
+
+1. **Rooms and devices.** Enter the room names as a list, then pick the room
+   thermometers (temperature sensors), the radiator valves (number entities in
+   percent), the outside thermometer and the furnace switch with entity
+   pickers. The three per-room lists must be the same length and in the same
+   order: the first name, thermometer and valve describe the same room.
+2. **Thermal model, controller and furnace.** Enter the per-room resistances
+   and capacitances (one list entry per room, in the order of step 1), the
+   shared radiator and wall parameters, the controller damping ratio and
+   natural frequency, the sample time in seconds, the valve rounding step and
+   demand threshold in percent, and the furnace minimum on, maximum on and
+   minimum off times in minutes. Room connections are a list of entries, each
+   naming two rooms and whether they share a wall or a door; unlisted pairs
+   are not connected and the field is hidden when there is only one room.
+   Preset targets are entered as text: room targets separated by commas, the
+   five presets (home, eco, away, sleep, comfort) separated by semicolons.
+
+Every field label states its unit in parentheses. Invalid combinations, such
+as mismatched list lengths or a room connected to itself, are reported on the
+form and the entered values are kept for correction.
 
 ## Scope and assumptions
 

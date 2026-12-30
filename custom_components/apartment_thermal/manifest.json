@@ -3,6 +3,7 @@
   "name": "Apartment Thermal Control",
   "codeowners": [],
   "config_flow": true,
+  "single_config_entry": true,
   "dependencies": ["number", "switch"],
   "documentation": "https://github.com/tarymaas/signal_thermostat",
   "integration_type": "service",

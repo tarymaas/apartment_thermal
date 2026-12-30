@@ -1,0 +1,150 @@
+{
+  "title": "Apartment Thermal Control",
+  "config": {
+    "step": {
+      "rooms": {
+        "title": "Rooms and devices",
+        "description": "Name each room and pick its thermometer and radiator valve. Keep the three lists in the same order: the first name, first thermometer and first valve belong to the same room.",
+        "data": {
+          "room_names": "Room names (one per room)",
+          "thermometers": "Room thermometers (°C temperature sensors, one per room)",
+          "valves": "Radiator valves (number entities, 0–100 %, one per room)",
+          "outside": "Outside thermometer (°C)",
+          "furnace": "Furnace switch (on/off)"
+        },
+        "data_description": {
+          "room_names": "Between one and eight unique names, in the same order as the thermometer and valve lists.",
+          "thermometers": "Temperature sensors measuring room air temperature in °C.",
+          "valves": "Number entities that set the TRV opening in percent.",
+          "outside": "Outdoor temperature sensor used as the measured disturbance.",
+          "furnace": "Switch that turns the furnace or boiler on and off."
+        }
+      },
+      "model": {
+        "title": "Thermal model, controller and furnace",
+        "description": "Per-room lists use the room order from the previous step. Resistances are in kelvin per unit normalized heat flow and capacitances in unit heat flow hours per kelvin.",
+        "data": {
+          "resistances": "Room thermal resistance to outside (K per unit heat flow, one per room)",
+          "capacitances": "Room thermal capacitance (unit heat flow·h/K, one per room)",
+          "radiator_resistance": "Radiator-to-room thermal resistance (K per unit heat flow)",
+          "radiator_capacitance": "Radiator thermal capacitance (unit heat flow·h/K)",
+          "wall_resistance": "Wall thermal resistance between rooms (K per unit heat flow)",
+          "door_factor": "Door conductance factor (fraction of wall resistance, 0–1)",
+          "damping": "Controller damping ratio (0–1)",
+          "frequency": "Controller natural frequency (rad/h)",
+          "sample_seconds": "Sample time (s)",
+          "rounding_increment": "Valve rounding step (%, 0 disables)",
+          "threshold": "Summed demand threshold for furnace start (%)",
+          "min_on_minutes": "Minimum furnace on time (min)",
+          "max_on_minutes": "Maximum continuous furnace on time (min)",
+          "min_off_minutes": "Minimum furnace off time (min)",
+          "reduce_valve_actuation": "Reduce valve actuation (hold valve positions while the furnace is off)",
+          "connections": "Room connections (pairs of rooms sharing a wall or door)",
+          "preset_targets": "Preset target temperatures (°C; rooms separated by commas, presets home;eco;away;sleep;comfort by semicolons)"
+        },
+        "data_description": {
+          "resistances": "One value per room, same order as the room names.",
+          "capacitances": "One value per room, same order as the room names.",
+          "radiator_resistance": "Shared by all radiators.",
+          "radiator_capacitance": "Shared by all radiators.",
+          "wall_resistance": "Resistance of one wall connection between two rooms.",
+          "door_factor": "A door connection uses this fraction of the wall resistance.",
+          "damping": "Closed-loop damping ratio; values near 1 respond without overshoot.",
+          "frequency": "Closed-loop natural frequency in radians per hour.",
+          "sample_seconds": "Interval between controller updates.",
+          "rounding_increment": "Valve commands are rounded to this step; 0 and 100 are always allowed.",
+          "threshold": "The furnace is requested when the sum of desired valve positions exceeds this value.",
+          "min_on_minutes": "The furnace stays on at least this long once started, unless a fault occurs.",
+          "max_on_minutes": "The furnace is turned off after running this long continuously.",
+          "min_off_minutes": "The furnace stays off at least this long once stopped.",
+          "reduce_valve_actuation": "When on, valves are not moved while the furnace is off and demand is below the threshold.",
+          "connections": "Add one entry per pair of adjacent rooms. Connections are symmetric; unlisted pairs are not connected.",
+          "preset_targets": "Example for two rooms: 21,20;19,18;17,17;18,16;22,21. A single comma list is copied to all presets."
+        }
+      }
+    },
+    "error": {
+      "invalid": "Invalid settings: {error}"
+    },
+    "abort": {
+      "already_configured": "The apartment thermal controller is already configured.",
+      "single_instance_allowed": "Only one apartment thermal controller can be configured."
+    }
+  },
+  "options": {
+    "step": {
+      "rooms": {
+        "title": "Rooms and devices",
+        "description": "Name each room and pick its thermometer and radiator valve. Keep the three lists in the same order: the first name, first thermometer and first valve belong to the same room.",
+        "data": {
+          "room_names": "Room names (one per room)",
+          "thermometers": "Room thermometers (°C temperature sensors, one per room)",
+          "valves": "Radiator valves (number entities, 0–100 %, one per room)",
+          "outside": "Outside thermometer (°C)",
+          "furnace": "Furnace switch (on/off)"
+        },
+        "data_description": {
+          "room_names": "Between one and eight unique names, in the same order as the thermometer and valve lists.",
+          "thermometers": "Temperature sensors measuring room air temperature in °C.",
+          "valves": "Number entities that set the TRV opening in percent.",
+          "outside": "Outdoor temperature sensor used as the measured disturbance.",
+          "furnace": "Switch that turns the furnace or boiler on and off."
+        }
+      },
+      "model": {
+        "title": "Thermal model, controller and furnace",
+        "description": "Per-room lists use the room order from the previous step. Resistances are in kelvin per unit normalized heat flow and capacitances in unit heat flow hours per kelvin.",
+        "data": {
+          "resistances": "Room thermal resistance to outside (K per unit heat flow, one per room)",
+          "capacitances": "Room thermal capacitance (unit heat flow·h/K, one per room)",
+          "radiator_resistance": "Radiator-to-room thermal resistance (K per unit heat flow)",
+          "radiator_capacitance": "Radiator thermal capacitance (unit heat flow·h/K)",
+          "wall_resistance": "Wall thermal resistance between rooms (K per unit heat flow)",
+          "door_factor": "Door conductance factor (fraction of wall resistance, 0–1)",
+          "damping": "Controller damping ratio (0–1)",
+          "frequency": "Controller natural frequency (rad/h)",
+          "sample_seconds": "Sample time (s)",
+          "rounding_increment": "Valve rounding step (%, 0 disables)",
+          "threshold": "Summed demand threshold for furnace start (%)",
+          "min_on_minutes": "Minimum furnace on time (min)",
+          "max_on_minutes": "Maximum continuous furnace on time (min)",
+          "min_off_minutes": "Minimum furnace off time (min)",
+          "reduce_valve_actuation": "Reduce valve actuation (hold valve positions while the furnace is off)",
+          "connections": "Room connections (pairs of rooms sharing a wall or door)",
+          "preset_targets": "Preset target temperatures (°C; rooms separated by commas, presets home;eco;away;sleep;comfort by semicolons)"
+        },
+        "data_description": {
+          "resistances": "One value per room, same order as the room names.",
+          "capacitances": "One value per room, same order as the room names.",
+          "radiator_resistance": "Shared by all radiators.",
+          "radiator_capacitance": "Shared by all radiators.",
+          "wall_resistance": "Resistance of one wall connection between two rooms.",
+          "door_factor": "A door connection uses this fraction of the wall resistance.",
+          "damping": "Closed-loop damping ratio; values near 1 respond without overshoot.",
+          "frequency": "Closed-loop natural frequency in radians per hour.",
+          "sample_seconds": "Interval between controller updates.",
+          "rounding_increment": "Valve commands are rounded to this step; 0 and 100 are always allowed.",
+          "threshold": "The furnace is requested when the sum of desired valve positions exceeds this value.",
+          "min_on_minutes": "The furnace stays on at least this long once started, unless a fault occurs.",
+          "max_on_minutes": "The furnace is turned off after running this long continuously.",
+          "min_off_minutes": "The furnace stays off at least this long once stopped.",
+          "reduce_valve_actuation": "When on, valves are not moved while the furnace is off and demand is below the threshold.",
+          "connections": "Add one entry per pair of adjacent rooms. Connections are symmetric; unlisted pairs are not connected.",
+          "preset_targets": "Example for two rooms: 21,20;19,18;17,17;18,16;22,21. A single comma list is copied to all presets."
+        }
+      }
+    },
+    "error": {
+      "invalid": "Invalid settings: {error}"
+    }
+  },
+  "selector": {
+    "connection_type": {
+      "options": {
+        "none": "Not connected",
+        "wall": "Wall",
+        "door": "Door"
+      }
+    }
+  }
+}

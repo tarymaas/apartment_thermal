@@ -2,9 +2,11 @@
 
 **Implementation status:** The numerical model, validation, furnace policy,
 rounding utility, Home Assistant setup, config/options flows, entities and
-hardware coordination loop are implemented. The SciPy numerical dependency
-must be available in Home Assistant, and live commissioning is still required
-before connecting the controller to heating equipment.
+hardware coordination loop are implemented. Configuration uses a two-step
+Home Assistant form with native entity, number, boolean and object selectors;
+see the README for the field layout. The SciPy numerical dependency must be
+available in Home Assistant, and live commissioning is still required before
+connecting the controller to heating equipment.
 
 ## Scope and assumptions
 
