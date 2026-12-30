@@ -13,7 +13,10 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.selector import (
+    AreaSelector,
+    AreaSelectorConfig,
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
@@ -45,9 +48,9 @@ def _number(minimum: float, maximum: float, step: float | str = "any", unit: str
 
 
 def rooms_schema(defaults: dict) -> vol.Schema:
-    """Room names plus the entity pickers for sensors, valves and furnace."""
+    """Room areas plus the entity pickers for sensors, valves and furnace."""
     return vol.Schema({
-        _required("room_names", defaults["room_names"]): TextSelector(TextSelectorConfig(multiple=True)),
+        _required("rooms", defaults["rooms"]): AreaSelector(AreaSelectorConfig(multiple=True, reorder=True)),
         _required("thermometers", defaults["thermometers"]): EntitySelector(
             EntitySelectorConfig(domain="sensor", device_class="temperature", multiple=True, reorder=True)
         ),
@@ -61,8 +64,10 @@ def rooms_schema(defaults: dict) -> vol.Schema:
     })
 
 
-def _connections_selector(names: list[str]) -> ObjectSelector:
-    room_select = {"select": {"options": list(names), "mode": "dropdown"}}
+def _connections_selector(rooms: dict) -> ObjectSelector:
+    options = [{"value": area, "label": name}
+               for area, name in zip(rooms["areas"], rooms["names"], strict=True)]
+    room_select = {"select": {"options": options, "mode": "dropdown"}}
     return ObjectSelector(ObjectSelectorConfig(
         multiple=True,
         label_field="room_a",
@@ -84,8 +89,9 @@ def _connections_selector(names: list[str]) -> ObjectSelector:
     ))
 
 
-def model_schema(defaults: dict, names: list[str]) -> vol.Schema:
+def model_schema(defaults: dict, rooms: dict) -> vol.Schema:
     """Thermal model, controller tuning, furnace timing, connections, presets."""
+    names = rooms["names"]
     schema: dict = {
         vol.Required("resistances", default=defaults["resistances"]): TextSelector(TextSelectorConfig(multiple=True)),
         vol.Required("capacitances", default=defaults["capacitances"]): TextSelector(TextSelectorConfig(multiple=True)),
@@ -104,7 +110,7 @@ def model_schema(defaults: dict, names: list[str]) -> vol.Schema:
         vol.Required("reduce_valve_actuation", default=defaults["reduce_valve_actuation"]): BooleanSelector(),
     }
     if len(names) >= 2:
-        schema[vol.Optional("connections", default=defaults["connections"])] = _connections_selector(names)
+        schema[vol.Optional("connections", default=defaults["connections"])] = _connections_selector(rooms)
     schema[vol.Required("preset_targets", default=defaults["preset_targets"])] = TextSelector()
     return vol.Schema(schema)
 
@@ -134,8 +140,9 @@ class _ThermalStepsMixin:
         schema = rooms_schema(form.rooms_defaults(self._stored()))
         if user_input is None:
             return self._show("rooms", schema)
+        area_names = {area.id: area.name for area in ar.async_get(self.hass).async_list_areas()}
         try:
-            self._rooms = form.parse_rooms_step(user_input)
+            self._rooms = form.parse_rooms_step(user_input, area_names)
         except (TypeError, ValueError, KeyError) as err:
             return self._show("rooms", schema, user_input, str(err))
         return await self.async_step_model()
@@ -143,8 +150,7 @@ class _ThermalStepsMixin:
     async def async_step_model(self, user_input=None) -> FlowResult:
         if self._rooms is None:
             return await self.async_step_rooms()
-        names = self._rooms["names"]
-        schema = model_schema(form.model_defaults(self._stored(), names), names)
+        schema = model_schema(form.model_defaults(self._stored(), self._rooms), self._rooms)
         if user_input is None:
             return self._show("model", schema)
         try:

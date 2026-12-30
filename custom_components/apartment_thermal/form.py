@@ -168,22 +168,37 @@ def _string_list(values, label) -> list[str]:
     return [str(value).strip() for value in values if str(value).strip()]
 
 
-def parse_rooms_step(user_input) -> dict:
-    """Validate the room step and return aligned room data."""
-    names = _string_list(user_input.get("room_names"), "Room names")
+def room_key(room) -> str:
+    """Stable identifier of a stored room: its area ID, or the name for legacy entries."""
+    return room.get("area") or room["name"]
+
+
+def parse_rooms_step(user_input, area_names) -> dict:
+    """Validate the room step and return aligned room data.
+
+    ``area_names`` maps Home Assistant area IDs to their display names; the
+    config flow builds it from the area registry.
+    """
+    areas = _string_list(user_input.get("rooms"), "Rooms")
     sensors = _string_list(user_input.get("thermometers"), "Thermometers")
     valves = _string_list(user_input.get("valves"), "Valves")
-    if not names:
-        raise ValueError("Enter at least one room name")
-    if len(names) > MAX_ROOMS:
+    if not areas:
+        raise ValueError("Choose at least one room area")
+    if len(areas) > MAX_ROOMS:
         raise ValueError(f"Choose at most {MAX_ROOMS} rooms")
-    if len(names) != len(sensors) or len(names) != len(valves):
+    if len(set(areas)) != len(areas):
+        raise ValueError("Each area can be chosen only once")
+    unknown = [area for area in areas if area not in area_names]
+    if unknown:
+        raise ValueError(f"Unknown area: {unknown[0]}")
+    names = [str(area_names[area]).strip() for area in areas]
+    if len(areas) != len(sensors) or len(areas) != len(valves):
         raise ValueError(
-            "Enter one room name, thermometer and valve per room "
-            f"({len(names)} names, {len(sensors)} thermometers, {len(valves)} valves)"
+            "Choose one room, thermometer and valve per room "
+            f"({len(areas)} rooms, {len(sensors)} thermometers, {len(valves)} valves)"
         )
-    if len({name.casefold() for name in names}) != len(names):
-        raise ValueError("Room names must be unique")
+    if any(not name for name in names) or len({name.casefold() for name in names}) != len(names):
+        raise ValueError("Area names must be nonempty and unique")
     if len(set(sensors)) != len(sensors) or len(set(valves)) != len(valves):
         raise ValueError("Room thermometers and valves must not be repeated")
     outside = str(user_input.get("outside") or "").strip()
@@ -194,7 +209,8 @@ def parse_rooms_step(user_input) -> dict:
         raise ValueError("Choose a furnace switch")
     if outside in sensors:
         raise ValueError("Outside thermometer must differ from room thermometers")
-    return {"names": names, "sensors": sensors, "valves": valves, "outside": outside, "furnace": furnace}
+    return {"areas": areas, "names": names, "sensors": sensors, "valves": valves,
+            "outside": outside, "furnace": furnace}
 
 
 def parse_model_step(user_input, rooms) -> dict:
@@ -206,10 +222,11 @@ def parse_model_step(user_input, rooms) -> dict:
 
     settings = {
         "rooms": [
-            {"name": name, "sensor": sensor, "valve": valve,
+            {"area": area, "name": name, "sensor": sensor, "valve": valve,
              "resistance": resistance, "capacitance": capacitance}
-            for name, sensor, valve, resistance, capacitance in
-            zip(names, rooms["sensors"], rooms["valves"], resistances, capacitances, strict=True)
+            for area, name, sensor, valve, resistance, capacitance in
+            zip(rooms["areas"], names, rooms["sensors"], rooms["valves"],
+                resistances, capacitances, strict=True)
         ],
         "outside": rooms["outside"],
         "furnace": rooms["furnace"],
@@ -226,7 +243,7 @@ def parse_model_step(user_input, rooms) -> dict:
         "max_on_seconds": seconds_from_minutes(user_input.get("max_on_minutes"), "Maximum on time"),
         "min_off_seconds": seconds_from_minutes(user_input.get("min_off_minutes"), "Minimum off time"),
         "reduce_valve_actuation": bool(user_input.get("reduce_valve_actuation", True)),
-        "connections": matrix_from_pairs(user_input.get("connections") or [], names),
+        "connections": matrix_from_pairs(user_input.get("connections") or [], rooms["areas"]),
         "presets": parse_presets(user_input.get("preset_targets", ""), count),
     }
     validate_settings(settings)
@@ -234,10 +251,14 @@ def parse_model_step(user_input, rooms) -> dict:
 
 
 def rooms_defaults(data) -> dict:
-    """Form defaults for the room step from stored settings (or empty)."""
+    """Form defaults for the room step from stored settings (or empty).
+
+    Entries saved before areas were introduced have no ``area`` key; the
+    area picker then starts empty and the user re-selects the rooms.
+    """
     rooms = data.get("rooms", [])
     return {
-        "room_names": [room["name"] for room in rooms] or ["Living room"],
+        "rooms": [room["area"] for room in rooms if room.get("area")],
         "thermometers": [room["sensor"] for room in rooms],
         "valves": [room["valve"] for room in rooms],
         "outside": data.get("outside", ""),
@@ -245,40 +266,60 @@ def rooms_defaults(data) -> dict:
     }
 
 
-def model_defaults(data, names) -> dict:
-    """Form defaults for the model step, aligned to the current room names.
+def _match_stored_rooms(stored_rooms, rooms) -> list[int | None]:
+    """Index of the stored room for each current room, by area ID then by name."""
+    by_key = {room_key(room): index for index, room in enumerate(stored_rooms)}
+    by_name = {room["name"].casefold(): index for index, room in enumerate(stored_rooms)}
+    matches = []
+    for area, name in zip(rooms["areas"], rooms["names"], strict=True):
+        index = by_key.get(area)
+        if index is None:
+            index = by_name.get(name.casefold())
+        matches.append(index)
+    return matches
 
-    Per-room values are matched by room name so that renaming, adding or
-    removing rooms in the first step never produces misaligned lists.
+
+def model_defaults(data, rooms) -> dict:
+    """Form defaults for the model step, aligned to the current rooms.
+
+    ``rooms`` is the output of :func:`parse_rooms_step`. Per-room values are
+    matched by area ID (falling back to the room name for entries saved
+    before areas existed) so that adding, removing or reordering rooms in the
+    first step never produces misaligned lists.
     """
-    stored_rooms = {room["name"].casefold(): room for room in data.get("rooms", [])}
-    stored_names = [room["name"] for room in data.get("rooms", [])]
+    stored_rooms = data.get("rooms", [])
+    matches = _match_stored_rooms(stored_rooms, rooms)
 
     def per_room(key, fallback):
-        values = []
-        for name in names:
-            room = stored_rooms.get(name.casefold())
-            values.append(room[key] if room is not None else fallback)
-        return values
+        return [stored_rooms[index][key] if index is not None else fallback for index in matches]
 
-    stored_presets = data.get("presets") or []
-    preset_by_name = {preset["name"]: preset for preset in stored_presets}
+    preset_by_name = {preset["name"]: preset for preset in data.get("presets") or []}
     presets = []
-    for index, preset_name in enumerate(PRESETS):
+    for position, preset_name in enumerate(PRESETS):
         stored = preset_by_name.get(preset_name)
         targets = []
-        for name in names:
-            value = DEFAULT_TARGETS[index]
-            if stored is not None and name.casefold() in stored_rooms:
-                position = stored_names.index(stored_rooms[name.casefold()]["name"])
-                if position < len(stored["targets"]):
-                    value = stored["targets"][position]
+        for index in matches:
+            value = DEFAULT_TARGETS[position]
+            if stored is not None and index is not None and index < len(stored["targets"]):
+                value = stored["targets"][index]
             targets.append(value)
         presets.append({"name": preset_name, "targets": targets})
 
-    valid = set(names)
-    pairs = [pair for pair in pairs_from_matrix(data.get("connections", []), stored_names)
-             if pair["room_a"] in valid and pair["room_b"] in valid]
+    # Connection pairs are keyed by area ID; translate legacy name keys to the
+    # current area IDs where the room could be matched.
+    stored_keys = []
+    key_to_area = {}
+    for index, room in enumerate(stored_rooms):
+        key = room_key(room)
+        stored_keys.append(key)
+        if index in matches:
+            key_to_area[key] = rooms["areas"][matches.index(index)]
+    pairs = []
+    for pair in pairs_from_matrix(data.get("connections", []), stored_keys):
+        if pair["room_a"] in key_to_area and pair["room_b"] in key_to_area:
+            pairs.append({"room_a": key_to_area[pair["room_a"]],
+                          "room_b": key_to_area[pair["room_b"]],
+                          "connection": pair["connection"]})
 
     defaults = {
         "resistances": [number_text(value) for value in per_room("resistance", DEFAULT_RESISTANCE)],

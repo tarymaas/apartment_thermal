@@ -16,11 +16,12 @@ equipment.
 
 Setup and the later **Configure** dialog use the same two steps.
 
-1. **Rooms and devices.** Enter the room names as a list, then pick the room
-   thermometers (temperature sensors), the radiator valves (number entities in
-   percent), the outside thermometer and the furnace switch with entity
-   pickers. The three per-room lists must be the same length and in the same
-   order: the first name, thermometer and valve describe the same room.
+1. **Rooms and devices.** Pick the rooms as Home Assistant areas, then the
+   room thermometers (temperature sensors), the radiator valves (number
+   entities in percent), the outside thermometer and the furnace switch with
+   entity pickers. The area name becomes the room name used in entity names.
+   The three per-room lists must be the same length and in the same order:
+   the first area, thermometer and valve describe the same room.
 2. **Thermal model, controller and furnace.** Enter the per-room resistances
    and capacitances (one list entry per room, in the order of step 1), the
    shared radiator and wall parameters, the controller damping ratio and

@@ -4,16 +4,16 @@
     "step": {
       "rooms": {
         "title": "Rooms and devices",
-        "description": "Name each room and pick its thermometer and radiator valve. Keep the three lists in the same order: the first name, first thermometer and first valve belong to the same room.",
+        "description": "Pick each room as a Home Assistant area, then its thermometer and radiator valve. Keep the three lists in the same order: the first area, first thermometer and first valve belong to the same room.",
         "data": {
-          "room_names": "Room names (one per room)",
+          "rooms": "Rooms (Home Assistant areas, one per room)",
           "thermometers": "Room thermometers (°C temperature sensors, one per room)",
           "valves": "Radiator valves (number entities, 0–100 %, one per room)",
           "outside": "Outside thermometer (°C)",
           "furnace": "Furnace switch (on/off)"
         },
         "data_description": {
-          "room_names": "Between one and eight unique names, in the same order as the thermometer and valve lists.",
+          "rooms": "Between one and eight areas, in the same order as the thermometer and valve lists. The area name becomes the room name.",
           "thermometers": "Temperature sensors measuring room air temperature in °C.",
           "valves": "Number entities that set the TRV opening in percent.",
           "outside": "Outdoor temperature sensor used as the measured disturbance.",
@@ -43,8 +43,8 @@
           "preset_targets": "Preset target temperatures (°C; rooms separated by commas, presets home;eco;away;sleep;comfort by semicolons)"
         },
         "data_description": {
-          "resistances": "One value per room, same order as the room names.",
-          "capacitances": "One value per room, same order as the room names.",
+          "resistances": "One value per room, same order as the rooms in the previous step.",
+          "capacitances": "One value per room, same order as the rooms in the previous step.",
           "radiator_resistance": "Shared by all radiators.",
           "radiator_capacitance": "Shared by all radiators.",
           "wall_resistance": "Resistance of one wall connection between two rooms.",
@@ -75,16 +75,16 @@
     "step": {
       "rooms": {
         "title": "Rooms and devices",
-        "description": "Name each room and pick its thermometer and radiator valve. Keep the three lists in the same order: the first name, first thermometer and first valve belong to the same room.",
+        "description": "Pick each room as a Home Assistant area, then its thermometer and radiator valve. Keep the three lists in the same order: the first area, first thermometer and first valve belong to the same room.",
         "data": {
-          "room_names": "Room names (one per room)",
+          "rooms": "Rooms (Home Assistant areas, one per room)",
           "thermometers": "Room thermometers (°C temperature sensors, one per room)",
           "valves": "Radiator valves (number entities, 0–100 %, one per room)",
           "outside": "Outside thermometer (°C)",
           "furnace": "Furnace switch (on/off)"
         },
         "data_description": {
-          "room_names": "Between one and eight unique names, in the same order as the thermometer and valve lists.",
+          "rooms": "Between one and eight areas, in the same order as the thermometer and valve lists. The area name becomes the room name.",
           "thermometers": "Temperature sensors measuring room air temperature in °C.",
           "valves": "Number entities that set the TRV opening in percent.",
           "outside": "Outdoor temperature sensor used as the measured disturbance.",
@@ -114,8 +114,8 @@
           "preset_targets": "Preset target temperatures (°C; rooms separated by commas, presets home;eco;away;sleep;comfort by semicolons)"
         },
         "data_description": {
-          "resistances": "One value per room, same order as the room names.",
-          "capacitances": "One value per room, same order as the room names.",
+          "resistances": "One value per room, same order as the rooms in the previous step.",
+          "capacitances": "One value per room, same order as the rooms in the previous step.",
           "radiator_resistance": "Shared by all radiators.",
           "radiator_capacitance": "Shared by all radiators.",
           "wall_resistance": "Resistance of one wall connection between two rooms.",

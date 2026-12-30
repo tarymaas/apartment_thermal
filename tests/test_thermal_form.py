@@ -13,13 +13,15 @@ pkg.__path__ = [str(pkg_dir)]
 sys.modules["thermal_pkg"] = pkg
 form = importlib.import_module("thermal_pkg.form")
 
+AREAS = {"living": "Living", "bedroom": "Bedroom", "kitchen": "Kitchen", "a": "A", "b": "B", "c": "C"}
+
 
 def stored():
     return {
         "rooms": [
-            {"name": "Living", "sensor": "sensor.living", "valve": "number.living",
+            {"area": "living", "name": "Living", "sensor": "sensor.living", "valve": "number.living",
              "resistance": 60, "capacitance": 2},
-            {"name": "Bedroom", "sensor": "sensor.bedroom", "valve": "number.bedroom",
+            {"area": "bedroom", "name": "Bedroom", "sensor": "sensor.bedroom", "valve": "number.bedroom",
              "resistance": 80.5, "capacitance": 1.5},
         ],
         "outside": "sensor.outside", "furnace": "switch.furnace",
@@ -35,9 +37,13 @@ def stored():
     }
 
 
-def rooms_input(names, sensors, valves):
-    return {"room_names": names, "thermometers": sensors, "valves": valves,
+def rooms_input(areas, sensors, valves):
+    return {"rooms": areas, "thermometers": sensors, "valves": valves,
             "outside": "sensor.outside", "furnace": "switch.furnace"}
+
+
+def parse_rooms(areas, sensors, valves):
+    return form.parse_rooms_step(rooms_input(areas, sensors, valves), AREAS)
 
 
 def model_input(count, **overrides):
@@ -127,25 +133,37 @@ class ConversionTests(unittest.TestCase):
 
 
 class StepParsingTests(unittest.TestCase):
+    def test_rooms_step_resolves_area_names(self):
+        rooms = parse_rooms(["living", "bedroom"], ["sensor.a", "sensor.b"], ["number.a", "number.b"])
+        self.assertEqual(rooms["areas"], ["living", "bedroom"])
+        self.assertEqual(rooms["names"], ["Living", "Bedroom"])
+
+    def test_unknown_or_duplicate_area_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_rooms(["living", "garage"], ["sensor.a", "sensor.b"], ["number.a", "number.b"])
+        with self.assertRaises(ValueError):
+            parse_rooms(["living", "living"], ["sensor.a", "sensor.b"], ["number.a", "number.b"])
+        with self.assertRaises(ValueError):
+            parse_rooms([], [], [])
+
     def test_mismatched_room_lists_raise(self):
         with self.assertRaises(ValueError):
-            form.parse_rooms_step(rooms_input(["A", "B"], ["sensor.a"], ["number.a", "number.b"]))
+            parse_rooms(["a", "b"], ["sensor.a"], ["number.a", "number.b"])
         with self.assertRaises(ValueError):
-            form.parse_rooms_step(rooms_input(["A", "a"], ["sensor.a", "sensor.b"], ["number.a", "number.b"]))
-        bad_outside = rooms_input(["A"], ["sensor.outside"], ["number.a"])
-        with self.assertRaises(ValueError):
-            form.parse_rooms_step(bad_outside)
+            parse_rooms(["a"], ["sensor.outside"], ["number.a"])
 
     def test_mismatched_model_lists_raise(self):
-        rooms = form.parse_rooms_step(rooms_input(["A", "B"], ["sensor.a", "sensor.b"], ["number.a", "number.b"]))
+        rooms = parse_rooms(["a", "b"], ["sensor.a", "sensor.b"], ["number.a", "number.b"])
         with self.assertRaises(ValueError):
             form.parse_model_step(model_input(2, resistances=["60"]), rooms)
 
     def test_model_step_converts_units_and_types(self):
-        rooms = form.parse_rooms_step(rooms_input(["A", "B"], ["sensor.a", "sensor.b"], ["number.a", "number.b"]))
+        rooms = parse_rooms(["a", "b"], ["sensor.a", "sensor.b"], ["number.a", "number.b"])
         user_input = model_input(2, rounding_increment=7.0, min_off_minutes=1.5,
-                                 connections=[{"room_a": "A", "room_b": "B", "connection": "door"}])
+                                 connections=[{"room_a": "a", "room_b": "b", "connection": "door"}])
         settings = form.parse_model_step(user_input, rooms)
+        self.assertEqual(settings["rooms"][0]["area"], "a")
+        self.assertEqual(settings["rooms"][0]["name"], "A")
         self.assertEqual(settings["min_on_seconds"], 60)
         self.assertEqual(settings["max_on_seconds"], 3600)
         self.assertEqual(settings["min_off_seconds"], 90)
@@ -159,9 +177,12 @@ class StepParsingTests(unittest.TestCase):
             form.parse_model_step(model_input(2, rounding_increment=7.5), rooms)
         with self.assertRaises(ValueError):
             form.parse_model_step(model_input(2, max_on_minutes=0.5), rooms)
+        with self.assertRaises(ValueError):
+            form.parse_model_step(model_input(2, connections=[
+                {"room_a": "A", "room_b": "B", "connection": "wall"}]), rooms)
 
     def test_single_room_preset_shorthand(self):
-        rooms = form.parse_rooms_step(rooms_input(["A"], ["sensor.a"], ["number.a"]))
+        rooms = parse_rooms(["a"], ["sensor.a"], ["number.a"])
         settings = form.parse_model_step(model_input(1), rooms)
         self.assertEqual([preset["targets"] for preset in settings["presets"]],
                          [[21.0], [19.0], [17.0], [18.0], [22.0]])
@@ -169,10 +190,11 @@ class StepParsingTests(unittest.TestCase):
 
 class DefaultsTests(unittest.TestCase):
     def test_empty_defaults(self):
-        rooms = form.rooms_defaults({})
-        self.assertEqual(rooms["room_names"], ["Living room"])
-        self.assertEqual(rooms["thermometers"], [])
-        model = form.model_defaults({}, ["Living room"])
+        rooms_form = form.rooms_defaults({})
+        self.assertEqual(rooms_form["rooms"], [])
+        self.assertEqual(rooms_form["thermometers"], [])
+        rooms = parse_rooms(["living"], ["sensor.a"], ["number.a"])
+        model = form.model_defaults({}, rooms)
         self.assertEqual(model["resistances"], ["60"])
         self.assertEqual(model["capacitances"], ["2"])
         self.assertEqual(model["preset_targets"], "21;19;17;18;22")
@@ -183,11 +205,12 @@ class DefaultsTests(unittest.TestCase):
     def test_full_round_trip(self):
         data = stored()
         rooms_form = form.rooms_defaults(data)
-        rooms = form.parse_rooms_step(rooms_form)
-        model_form = form.model_defaults(data, rooms["names"])
+        self.assertEqual(rooms_form["rooms"], ["living", "bedroom"])
+        rooms = form.parse_rooms_step(rooms_form, AREAS)
+        model_form = form.model_defaults(data, rooms)
         self.assertEqual(model_form["min_off_minutes"], 1.5)
         self.assertEqual(model_form["connections"],
-                         [{"room_a": "Living", "room_b": "Bedroom", "connection": "door"}])
+                         [{"room_a": "living", "room_b": "bedroom", "connection": "door"}])
         settings = form.parse_model_step(model_form, rooms)
         expected = stored()
         for room in expected["rooms"]:
@@ -203,11 +226,25 @@ class DefaultsTests(unittest.TestCase):
 
     def test_defaults_realign_when_rooms_change(self):
         data = stored()
-        model = form.model_defaults(data, ["Bedroom", "Kitchen"])
+        rooms = parse_rooms(["bedroom", "kitchen"], ["sensor.b", "sensor.k"], ["number.b", "number.k"])
+        model = form.model_defaults(data, rooms)
         self.assertEqual(model["resistances"], ["80.5", "60"])
         self.assertEqual(model["capacitances"], ["1.5", "2"])
         self.assertEqual(model["connections"], [])
         self.assertEqual(model["preset_targets"], "18,21;19,19;20,17;21,18;22,22")
+
+    def test_legacy_entry_without_areas_aligns_by_name(self):
+        data = stored()
+        for room in data["rooms"]:
+            del room["area"]
+        self.assertEqual(form.rooms_defaults(data)["rooms"], [])
+        rooms = parse_rooms(["bedroom", "living"], ["sensor.b", "sensor.l"], ["number.b", "number.l"])
+        model = form.model_defaults(data, rooms)
+        self.assertEqual(model["resistances"], ["80.5", "60"])
+        # Pairs keep the stored room order; the matrix is symmetric either way.
+        self.assertEqual(model["connections"],
+                         [{"room_a": "living", "room_b": "bedroom", "connection": "door"}])
+        self.assertEqual(model["preset_targets"], "18,20;19,21;20,22;21,23;22,24")
 
 
 if __name__ == "__main__":
